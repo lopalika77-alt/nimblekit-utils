@@ -38,7 +38,7 @@ export function parseInt(value: string, radix = 0): number {
   return Number.parseInt(input, radix || 0);
 }
 
-export function replace(value: string, pattern: string | RegExp, replacement: string | ((substring: string, ...args: any[]) => string)): string {
+export function replace(value: string, pattern: string | RegExp, replacement: string | ((substring: string, ...args: unknown[]) => string)): string {
   return value.replace(pattern, replacement as string);
 }
 

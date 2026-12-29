@@ -163,7 +163,7 @@ function sortedIndexCore<T>(array: readonly T[], value: T, spec: IterateeSpec<T>
   while (low < high) {
     const middle = low + Math.floor((high - low) / 2);
     const current = callback(array[middle]!);
-    const less = (current as any) < (target as any) || (upper && Object.is(current, target));
+    const less = (current as string | number) < (target as string | number) || (upper && Object.is(current, target));
     if (less) low = middle + 1;
     else high = middle;
   }
@@ -285,7 +285,7 @@ export function zipObjectDeep(keys: readonly PropertyPath[], values: readonly un
   return result;
 }
 
-export function at<T>(array: readonly T[] | Record<string, unknown>, ...paths: (PropertyPath | readonly PropertyPath[])[]): unknown[] {
+export function at(array: unknown, ...paths: (PropertyPath | readonly PropertyPath[])[]): unknown[] {
   const flattened = paths.flatMap((path) => Array.isArray(path) && path.length > 0 && Array.isArray(path[0]) ? path as readonly PropertyPath[] : [path as PropertyPath]);
   return flattened.map((path) => get(array, path));
 }

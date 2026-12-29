@@ -1,26 +1,99 @@
 {
   "name": "nimblekit-utils",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "An independently implemented collection of TypeScript-friendly JavaScript utilities.",
   "type": "module",
-  "main": "./dist/index.js",
+  "main": "./dist/cjs/index.cjs",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "require": "./dist/cjs/index.cjs"
+    },
+    "./array": {
+      "types": "./dist/modules/array.d.ts",
+      "import": "./dist/modules/array.js",
+      "require": "./dist/cjs/runtime/modules/array.js"
+    },
+    "./collection": {
+      "types": "./dist/modules/collection.d.ts",
+      "import": "./dist/modules/collection.js",
+      "require": "./dist/cjs/runtime/modules/collection.js"
+    },
+    "./function": {
+      "types": "./dist/modules/function.d.ts",
+      "import": "./dist/modules/function.js",
+      "require": "./dist/cjs/runtime/modules/function.js"
+    },
+    "./lang": {
+      "types": "./dist/modules/lang.d.ts",
+      "import": "./dist/modules/lang.js",
+      "require": "./dist/cjs/runtime/modules/lang.js"
+    },
+    "./number": {
+      "types": "./dist/modules/number.d.ts",
+      "import": "./dist/modules/number.js",
+      "require": "./dist/cjs/runtime/modules/number.js"
+    },
+    "./object": {
+      "types": "./dist/modules/object.d.ts",
+      "import": "./dist/modules/object.js",
+      "require": "./dist/cjs/runtime/modules/object.js"
+    },
+    "./sequence": {
+      "types": "./dist/modules/sequence.d.ts",
+      "import": "./dist/modules/sequence.js",
+      "require": "./dist/cjs/runtime/modules/sequence.js"
+    },
+    "./string": {
+      "types": "./dist/modules/string.d.ts",
+      "import": "./dist/modules/string.js",
+      "require": "./dist/cjs/runtime/modules/string.js"
+    },
+    "./async": {
+      "types": "./dist/modules/async.d.ts",
+      "import": "./dist/modules/async.js",
+      "require": "./dist/cjs/runtime/modules/async.js"
+    },
+    "./utility": {
+      "types": "./dist/modules/utility.d.ts",
+      "import": "./dist/modules/utility.js",
+      "require": "./dist/cjs/runtime/modules/utility.js"
     }
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "docs"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node scripts/create-cjs-package.mjs",
+    "test:types": "tsc -p tsconfig.types.json --noEmit",
+    "test:runtime": "node --test test/api-compat.test.mjs test/async-immutable.test.mjs test/compat.test.mjs test/core.test.mjs test/extended.test.mjs test/module-exports.test.mjs test/security.test.mjs",
+    "test": "npm run build && npm run test:types && npm run test:runtime",
     "prepack": "npm run build"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lopalika77-alt/nimblekit-utils.git"
+  },
+  "homepage": "https://github.com/lopalika77-alt/nimblekit-utils#readme",
+  "bugs": {
+    "url": "https://github.com/lopalika77-alt/nimblekit-utils/issues"
+  },
+  "license": "MIT",
+  "keywords": [
+    "lodash",
+    "utilities",
+    "typescript",
+    "array",
+    "object",
+    "async"
+  ],
   "devDependencies": {
+    "@types/lodash": "^4.17.28",
+    "lodash": "^4.18.1",
     "typescript": "^5.9.3"
   },
   "engines": {

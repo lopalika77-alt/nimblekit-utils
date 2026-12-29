@@ -1,3 +1,5 @@
+import { assignSafe } from "./safe-keys.js";
+
 export type Iteratee<T> = (value: T, index: number) => unknown;
 
 export function chunk<T>(array: readonly T[], size = 1): T[][] {
@@ -140,7 +142,7 @@ export function zip(...arrays: readonly (readonly unknown[])[]): unknown[][] {
 
 export function zipObject<K extends PropertyKey, V>(keys: readonly K[], values: readonly V[]): Partial<Record<K, V>> {
   const result: Partial<Record<K, V>> = {};
-  keys.forEach((key, index) => { result[key] = values[index]; });
+  keys.forEach((key, index) => { assignSafe(result, key, values[index]); });
   return result;
 }
 
@@ -152,10 +154,11 @@ export function partition<T>(array: readonly T[], predicate: Iteratee<T>): [T[],
 }
 
 export function groupBy<T>(array: readonly T[], iteratee: Iteratee<T>): Record<string, T[]> {
-  const groups: Record<string, T[]> = Object.create(null) as Record<string, T[]>;
+  const groups: Record<string, T[]> = {};
   array.forEach((value, index) => {
     const key = String(iteratee(value, index));
-    (groups[key] ??= []).push(value);
+    if (!Object.hasOwn(groups, key)) assignSafe(groups, key, []);
+    groups[key]!.push(value);
   });
   return groups;
 }

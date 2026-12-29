@@ -1,4 +1,5 @@
 import { get, type PropertyPath } from "./object.js";
+import { assignSafe } from "./safe-keys.js";
 
 export type Collection<T> = readonly T[] | Record<string, T> | string | null | undefined;
 export type CollectionIteratee<T> =
@@ -143,18 +144,18 @@ export function toArray<T>(collection: Collection<T> | Map<unknown, T> | Set<T> 
 
 export function countBy<T>(collection: Collection<T>, iteratee?: CollectionIteratee<T>): Record<string, number> {
   const callback = resolveIteratee(iteratee);
-  const result: Record<string, number> = Object.create(null) as Record<string, number>;
+  const result: Record<string, number> = {};
   for (const [value, key] of entries(collection)) {
     const group = String(callback(value, key, collection));
-    result[group] = (result[group] ?? 0) + 1;
+    assignSafe(result, group, (Object.hasOwn(result, group) ? result[group]! : 0) + 1);
   }
   return result;
 }
 
 export function keyBy<T>(collection: Collection<T>, iteratee?: CollectionIteratee<T>): Record<string, T> {
   const callback = resolveIteratee(iteratee);
-  const result: Record<string, T> = Object.create(null) as Record<string, T>;
-  for (const [value, key] of entries(collection)) result[String(callback(value, key, collection))] = value;
+  const result: Record<string, T> = {};
+  for (const [value, key] of entries(collection)) assignSafe(result, String(callback(value, key, collection)), value);
   return result;
 }
 

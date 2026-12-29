@@ -6,6 +6,7 @@ import * as numbers from "./number.js";
 import * as objects from "./object.js";
 import * as strings from "./string.js";
 import * as arrayExtras from "./array-extra.js";
+import * as asyncUtilities from "./async.js";
 import * as collectionExtras from "./collection-extra.js";
 import * as functionExtras from "./function-extra.js";
 import * as languageExtras from "./lang-extra.js";
@@ -18,6 +19,7 @@ import { LodashWrapper, installWrapperMethods, wrapperLodash } from "./seq-extra
 
 export * from "./array.js";
 export * from "./array-extra.js";
+export * from "./async.js";
 export * from "./collection.js";
 export * from "./collection-extra.js";
 export * from "./function.js";
@@ -36,6 +38,7 @@ export * from "./util-extra.js";
 const utilities = {
   ...arrays,
   ...arrayExtras,
+  ...asyncUtilities,
   ...collections,
   ...collectionExtras,
   ...functions,
@@ -54,7 +57,7 @@ const utilities = {
 
 installWrapperMethods(utilities as unknown as Record<string, unknown>);
 
-const lodashFactory = (value: unknown): LodashWrapper => wrapperLodash(value);
+const lodashFactory = <T>(value: T) => wrapperLodash(value);
 const lodashNamespace = Object.assign(lodashFactory, utilities, { lodash: lodashFactory });
 
 export const lodash = lodashNamespace;

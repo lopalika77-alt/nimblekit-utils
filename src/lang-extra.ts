@@ -1,15 +1,16 @@
 import { isEqual } from "./lang.js";
+import { assignSafe } from "./safe-keys.js";
 
-export function gt(value: any, other: any): boolean { return value > other; }
-export function gte(value: any, other: any): boolean { return value >= other; }
-export function lt(value: any, other: any): boolean { return value < other; }
-export function lte(value: any, other: any): boolean { return value <= other; }
+export function gt(value: unknown, other: unknown): boolean { return (value as never) > (other as never); }
+export function gte(value: unknown, other: unknown): boolean { return (value as never) >= (other as never); }
+export function lt(value: unknown, other: unknown): boolean { return (value as never) < (other as never); }
+export function lte(value: unknown, other: unknown): boolean { return (value as never) <= (other as never); }
 
 export function isArguments(value: unknown): value is IArguments {
   return value !== null && typeof value === "object" && Object.prototype.toString.call(value) === "[object Arguments]";
 }
 export function isBuffer(value: unknown): boolean {
-  const buffer = (globalThis as Record<string, any>).Buffer;
+  const buffer = (globalThis as typeof globalThis & { Buffer?: { isBuffer(value: unknown): boolean } }).Buffer;
   return typeof buffer !== "undefined" && buffer.isBuffer(value);
 }
 export function isElement(value: unknown): boolean {
@@ -72,7 +73,11 @@ function cloneValue<T>(value: T, deep: boolean, customizer?: (value: unknown) =>
       if (current instanceof RegExp) return new RegExp(current.source, current.flags);
       if (current instanceof Map) return new Map(current);
       if (current instanceof Set) return new Set(current);
-      return Object.assign(Object.create(Object.getPrototypeOf(current)), current);
+      const result = Object.create(Object.getPrototypeOf(current)) as Record<PropertyKey, unknown>;
+      for (const key of Reflect.ownKeys(current)) {
+        if (Object.prototype.propertyIsEnumerable.call(current, key)) assignSafe(result, key, (current as Record<PropertyKey, unknown>)[key]);
+      }
+      return result;
     }
     const previous = seen.get(current);
     if (previous) return previous;
@@ -92,7 +97,7 @@ function cloneValue<T>(value: T, deep: boolean, customizer?: (value: unknown) =>
     }
     const result: object = Array.isArray(current) ? [] : Object.create(Object.getPrototypeOf(current)) as object;
     seen.set(current, result);
-    for (const key of Reflect.ownKeys(current)) (result as Record<PropertyKey, unknown>)[key] = copy((current as Record<PropertyKey, unknown>)[key]);
+    for (const key of Reflect.ownKeys(current)) assignSafe(result as Record<PropertyKey, unknown>, key, copy((current as Record<PropertyKey, unknown>)[key]));
     return result;
   };
   return copy(value) as T;

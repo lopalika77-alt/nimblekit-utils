@@ -2,7 +2,7 @@ import { get, type PropertyPath } from "./object.js";
 import { isEqual } from "./lang.js";
 
 export type IterateeSpec<T = unknown> =
-  | ((value: T, ...args: any[]) => unknown)
+  | ((value: T, ...args: never[]) => unknown)
   | PropertyPath
   | readonly [PropertyPath, unknown]
   | Record<string, unknown>;
@@ -29,9 +29,9 @@ export function matchesProperty(path: PropertyPath, source: unknown): (value: un
   return (value) => isEqual(get(value, path), source);
 }
 
-export function iteratee<T = unknown>(spec?: IterateeSpec<T>): (value: T, ...args: any[]) => unknown {
+export function iteratee<T = unknown>(spec?: IterateeSpec<T>): (value: T, ...args: unknown[]) => unknown {
   if (spec === undefined) return (value) => value;
-  if (typeof spec === "function") return spec;
+  if (typeof spec === "function") return spec as (value: T, ...args: unknown[]) => unknown;
   if (Array.isArray(spec) && spec.length === 2) return matchesProperty(spec[0] as PropertyPath, spec[1]);
   if (typeof spec === "string" || typeof spec === "number" || Array.isArray(spec)) {
     return (value) => get(value, spec as PropertyPath);
@@ -62,7 +62,7 @@ export function methodOf(object: unknown, ...args: unknown[]): (path: PropertyPa
   return (path) => method(path, ...args)(object);
 }
 
-export function attempt<T>(func: (...args: any[]) => T, ...args: any[]): T | Error {
+export function attempt<Args extends unknown[], T>(func: (...args: Args) => T, ...args: Args): T | Error {
   try {
     return func(...args);
   } catch (error) {

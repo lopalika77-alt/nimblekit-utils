@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   countBy,
+  chain,
   dropRight,
   find,
   flattenDepth,
@@ -47,4 +48,21 @@ test("language and string utilities handle structural values and custom trim cha
   const hidden = Object.defineProperty({}, "value", { value: 1 });
   assert.equal(isEmpty(hidden), true);
   assert.equal(trim("--nimble--", "-"), "nimble");
+});
+
+test("lazy chains fuse array transforms and stop after the requested items", () => {
+  let mapped = 0;
+  let filtered = 0;
+  const result = chain(Array.from({ length: 1_000 }, (_, index) => index + 1))
+    .map((value) => { mapped += 1; return value * 2; })
+    .filter((value) => { filtered += 1; return value % 4 === 0; })
+    .take(2)
+    .value();
+  assert.deepEqual(result, [4, 8]);
+  assert.equal(mapped, 4);
+  assert.equal(filtered, 4);
+
+  let skippedCalls = 0;
+  assert.deepEqual(chain([1, 2, 3]).map((value) => { skippedCalls += 1; return value; }).take(0).value(), []);
+  assert.equal(skippedCalls, 0);
 });

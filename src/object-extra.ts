@@ -1,8 +1,9 @@
 import { get, set, update, type PropertyPath } from "./object.js";
 import { iteratee, type IterateeSpec } from "./util-extra.js";
+import { assignSafe } from "./safe-keys.js";
 
 const blocked = new Set(["__proto__", "prototype", "constructor"]);
-type AnyRecord = Record<PropertyKey, any>;
+type AnyRecord = Record<PropertyKey, unknown>;
 
 function enumerableKeys(object: object | null | undefined, inherited = false): PropertyKey[] {
   if (object == null) return [];
@@ -12,7 +13,7 @@ function enumerableKeys(object: object | null | undefined, inherited = false): P
 }
 
 export function assignIn<T extends object>(target: T, ...sources: readonly object[]): T {
-  for (const source of sources) for (const key of enumerableKeys(source, true)) (target as AnyRecord)[key] = (source as AnyRecord)[key];
+  for (const source of sources) for (const key of enumerableKeys(source, true)) assignSafe(target as AnyRecord, key, (source as AnyRecord)[key]);
   return target;
 }
 
@@ -26,7 +27,7 @@ export function assignWith<T extends object>(target: T, ...args: unknown[]): T {
       const src = (source as AnyRecord)[key];
       const customized = customizer?.((target as AnyRecord)[key], src, key, target, source);
       const value = customized === undefined ? src : customized;
-      (target as AnyRecord)[key] = value;
+      assignSafe(target as AnyRecord, key, value);
     }
   }
   return target;
@@ -39,7 +40,7 @@ export function assignInWith<T extends object>(target: T, ...args: unknown[]): T
       const src = (source as AnyRecord)[key];
       const customized = customizer?.((target as AnyRecord)[key], src, key, target, source);
       const value = customized === undefined ? src : customized;
-      (target as AnyRecord)[key] = value;
+      assignSafe(target as AnyRecord, key, value);
     }
   }
   return target;
@@ -48,7 +49,11 @@ export function assignInWith<T extends object>(target: T, ...args: unknown[]): T
 export const extendWith = assignInWith;
 
 export function create<T extends object>(prototype: T | null, properties?: object): T {
-  return Object.assign(Object.create(prototype) as T, properties);
+  const result = Object.create(prototype) as T;
+  if (properties) for (const key of Reflect.ownKeys(properties)) {
+    if (Object.prototype.propertyIsEnumerable.call(properties, key)) assignSafe(result as AnyRecord, key, (properties as AnyRecord)[key]);
+  }
+  return result;
 }
 
 export function defaultsDeep<T extends object>(target: T, ...sources: readonly object[]): T {
@@ -59,8 +64,8 @@ export function defaultsDeep<T extends object>(target: T, ...sources: readonly o
       const current = destination[key];
       if (current === undefined) {
         destination[key] = src && typeof src === "object" ? (Array.isArray(src) ? [] : {}) : src;
-        if (src && typeof src === "object") applyDefaults(destination[key], src);
-      } else if (src && typeof src === "object" && current && typeof current === "object") applyDefaults(current, src);
+        if (src && typeof src === "object") applyDefaults(destination[key] as AnyRecord, src);
+      } else if (src && typeof src === "object" && current && typeof current === "object") applyDefaults(current as AnyRecord, src);
     }
   };
   for (const source of sources) applyDefaults(target as AnyRecord, source);
@@ -103,8 +108,12 @@ export function forOwnRight<T extends object>(object: T, callback: IterateeSpec)
 
 export function invertBy(object: Record<string, unknown>, spec?: IterateeSpec): Record<string, string[]> {
   const callback = iteratee(spec);
-  const result: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
-  for (const [key, value] of Object.entries(object)) (result[String(callback(value, key, object))] ??= []).push(key);
+  const result: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(object)) {
+    const group = String(callback(value, key, object));
+    if (!Object.hasOwn(result, group)) assignSafe(result, group, []);
+    result[group]!.push(key);
+  }
   return result;
 }
 
@@ -120,13 +129,13 @@ export function invoke(object: unknown, path: PropertyPath, ...args: unknown[]):
 export function mapKeys<T extends object>(object: T, spec?: IterateeSpec): Record<string, unknown> {
   const callback = iteratee(spec);
   const result: Record<string, unknown> = {};
-  for (const key of Object.keys(object)) result[String(callback((object as AnyRecord)[key], key, object))] = (object as AnyRecord)[key];
+  for (const key of Object.keys(object)) assignSafe(result, String(callback((object as AnyRecord)[key], key, object)), (object as AnyRecord)[key]);
   return result;
 }
 export function mapValues<T extends object>(object: T, spec?: IterateeSpec): Record<string, unknown> {
   const callback = iteratee(spec);
   const result: Record<string, unknown> = {};
-  for (const key of Object.keys(object)) result[key] = callback((object as AnyRecord)[key], key, object);
+  for (const key of Object.keys(object)) assignSafe(result, key, callback((object as AnyRecord)[key], key, object));
   return result;
 }
 
@@ -146,7 +155,7 @@ export function mergeWith<T extends object>(target: T, ...args: unknown[]): T {
           if (value && typeof value === "object") {
             const child = output[index] && typeof output[index] === "object" ? output[index] as AnyRecord : Array.isArray(value) ? [] : {};
             output[index] = child;
-            mergeInto(child, value);
+            mergeInto(child as AnyRecord, value);
           } else if (value !== undefined) output[index] = value;
         });
       } else if (src && typeof src === "object" && !(src instanceof Date) && !(src instanceof RegExp) && !(src instanceof Map) && !(src instanceof Set)) {
@@ -163,14 +172,14 @@ export function mergeWith<T extends object>(target: T, ...args: unknown[]): T {
 export function omitBy<T extends object>(object: T, predicate?: IterateeSpec): Partial<T> {
   const callback = iteratee(predicate);
   const result: Partial<T> = {};
-  for (const key of Object.keys(object) as (keyof T)[]) if (!callback(object[key], String(key), object)) result[key] = object[key];
+  for (const key of Object.keys(object) as (keyof T)[]) if (!callback(object[key], String(key), object)) assignSafe(result, key, object[key]);
   return result;
 }
 
 export function pickBy<T extends object>(object: T, predicate?: IterateeSpec): Partial<T> {
   const callback = iteratee(predicate ?? ((value) => value));
   const result: Partial<T> = {};
-  for (const key of Object.keys(object) as (keyof T)[]) if (callback(object[key], String(key), object)) result[key] = object[key];
+  for (const key of Object.keys(object) as (keyof T)[]) if (callback(object[key], String(key), object)) assignSafe(result, key, object[key]);
   return result;
 }
 
@@ -192,8 +201,10 @@ export function setWith<T extends object>(object: T, path: PropertyPath, value: 
 
 export function updateWith<T extends object>(object: T, path: PropertyPath, updater: (value: unknown) => unknown, customizer?: (value: unknown, key: string | number, object: object) => unknown): T {
   if (!customizer) return update(object, path, updater);
-  const oldValue = get(object, path);
-  return setWith(object, path, updater(oldValue), customizer);
+  const parts = toPath(path);
+  if (parts.length === 0 || parts.some((part) => blocked.has(String(part)))) return object;
+  const oldValue = get(object, parts);
+  return setWith(object, parts, updater(oldValue), customizer);
 }
 
 export function transform<T, R>(object: T, iterateeFn: (accumulator: R, value: unknown, key: string | number, object: T) => unknown, accumulator?: R): R {
@@ -207,8 +218,56 @@ export function transform<T, R>(object: T, iterateeFn: (accumulator: R, value: u
 export function toPlainObject<T>(value: T): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   if (value == null) return result;
-  for (const key in Object(value)) result[key] = (value as AnyRecord)[key];
+  for (const key in Object(value)) assignSafe(result, key, (value as AnyRecord)[key]);
   return result;
+}
+
+function clonePathContainer(value: unknown, nextKey: string | number): AnyRecord | unknown[] {
+  if (Array.isArray(value)) return value.slice();
+  if (value !== null && typeof value === "object") {
+    const result = Object.create(Object.getPrototypeOf(value)) as AnyRecord;
+    for (const key of Reflect.ownKeys(value)) {
+      if (Object.prototype.propertyIsEnumerable.call(value, key)) assignSafe(result, key, (value as AnyRecord)[key]);
+    }
+    return result;
+  }
+  return typeof nextKey === "number" ? [] : {};
+}
+
+export function setIn<T extends object>(object: T, path: PropertyPath, value: unknown): T {
+  const parts = toPath(path);
+  if (parts.length === 0 || parts.some((part) => blocked.has(String(part)))) return object;
+  const copy = (current: unknown, depth: number): AnyRecord | unknown[] => {
+    const key = parts[depth]!;
+    const result = clonePathContainer(current, parts[depth + 1] ?? key);
+    if (depth === parts.length - 1) assignSafe(result, key, value);
+    else {
+      const child = current !== null && typeof current === "object" && Object.hasOwn(current, key)
+        ? (current as AnyRecord)[key]
+        : undefined;
+      assignSafe(result, key, copy(child, depth + 1));
+    }
+    return result;
+  };
+  return copy(object, 0) as T;
+}
+
+export function unsetIn<T extends object>(object: T, path: PropertyPath): T {
+  const parts = toPath(path);
+  if (parts.length === 0 || parts.some((part) => blocked.has(String(part)))) return object;
+  let current: unknown = object;
+  for (const part of parts) {
+    if (current === null || typeof current !== "object" || !Object.hasOwn(current, part)) return object;
+    current = (current as AnyRecord)[part];
+  }
+  const copy = (source: unknown, depth: number): AnyRecord | unknown[] => {
+    const key = parts[depth]!;
+    const result = clonePathContainer(source, parts[depth + 1] ?? key);
+    if (depth === parts.length - 1) delete (result as AnyRecord)[key];
+    else assignSafe(result, key, copy((source as AnyRecord)[key], depth + 1));
+    return result;
+  };
+  return copy(object, 0) as T;
 }
 
 export function toPath(path: PropertyPath): (string | number)[] {

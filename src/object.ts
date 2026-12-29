@@ -1,3 +1,5 @@
+import { assignSafe } from "./safe-keys.js";
+
 export type PropertyPath = string | number | readonly (string | number)[];
 
 const blockedPathSegments = new Set(["__proto__", "prototype", "constructor"]);
@@ -85,13 +87,15 @@ export function unset(object: object, path: PropertyPath): boolean {
 }
 
 export function update<T extends object>(object: T, path: PropertyPath, updater: (value: unknown) => unknown): T {
-  return set(object, path, updater(get(object, path)));
+  const segments = toPath(path);
+  if (segments.length === 0 || segments.some((segment) => blockedPathSegments.has(String(segment)))) return object;
+  return set(object, segments, updater(get(object, segments)));
 }
 
 export function pick<T extends object, K extends keyof T>(object: T, keys: readonly K[]): Pick<T, K> {
   const result = {} as Pick<T, K>;
   for (const key of keys) {
-    if (Object.hasOwn(object, key)) result[key] = object[key];
+    if (Object.hasOwn(object, key)) assignSafe(result as Record<PropertyKey, unknown>, key, object[key]);
   }
   return result;
 }
@@ -100,7 +104,7 @@ export function omit<T extends object, K extends keyof T>(object: T, keys: reado
   const excluded = new Set<PropertyKey>(keys);
   const result = {} as Omit<T, K>;
   for (const key of Reflect.ownKeys(object) as (keyof T)[]) {
-    if (!excluded.has(key)) (result as T)[key] = object[key];
+    if (!excluded.has(key)) assignSafe(result as Record<PropertyKey, unknown>, key, object[key]);
   }
   return result;
 }
@@ -121,7 +125,7 @@ export const entries = toPairs;
 
 export function fromPairs<K extends PropertyKey, V>(pairs: readonly (readonly [K, V])[]): Partial<Record<K, V>> {
   const result: Partial<Record<K, V>> = {};
-  for (const [key, value] of pairs) result[key] = value;
+  for (const [key, value] of pairs) assignSafe(result, key, value);
   return result;
 }
 
@@ -129,7 +133,7 @@ export function assign<T extends object>(target: T, ...sources: readonly object[
   for (const source of sources) {
     for (const key of Reflect.ownKeys(source)) {
       if (Object.prototype.propertyIsEnumerable.call(source, key)) {
-        (target as Record<PropertyKey, unknown>)[key] = (source as Record<PropertyKey, unknown>)[key];
+        assignSafe(target as Record<PropertyKey, unknown>, key, (source as Record<PropertyKey, unknown>)[key]);
       }
     }
   }
@@ -140,7 +144,7 @@ export function defaults<T extends object>(target: T, ...sources: readonly objec
   for (const source of sources) {
     for (const key of Reflect.ownKeys(source)) {
       if ((target as Record<PropertyKey, unknown>)[key] === undefined && Object.prototype.propertyIsEnumerable.call(source, key)) {
-        (target as Record<PropertyKey, unknown>)[key] = (source as Record<PropertyKey, unknown>)[key];
+        assignSafe(target as Record<PropertyKey, unknown>, key, (source as Record<PropertyKey, unknown>)[key]);
       }
     }
   }
@@ -176,7 +180,7 @@ export function merge<T extends object>(target: T, ...sources: readonly object[]
 
 export function invert<T extends PropertyKey>(object: Record<string, T>): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const [key, value] of Object.entries(object)) result[String(value)] = key;
+  for (const [key, value] of Object.entries(object)) assignSafe(result, String(value), key);
   return result;
 }
 
